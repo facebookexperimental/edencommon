@@ -29,7 +29,6 @@
 #include <folly/testing/TestUtil.h>
 
 using facebook::eden::MappedDiskVector;
-using facebook::eden::MappedDiskVectorOptions;
 using folly::test::TemporaryDirectory;
 
 TEST(MappedDiskVector, roundUpToNonzeroPageSize) {
@@ -304,9 +303,7 @@ TEST_F(MappedDiskVectorTest, get_detects_truncated_file) {
           _exit(1);
         }
 
-        MappedDiskVectorOptions options;
-        options.useSigbusProtection = true;
-        auto mdv = MappedDiskVector<U64>::open(mdvPath, options);
+        auto mdv = MappedDiskVector<U64>::open(mdvPath);
 
         int fd = ::open(mdvPath.c_str(), O_RDWR);
         if (fd < 0 || ftruncate(fd, 32) != 0) {
@@ -348,9 +345,7 @@ TEST_F(MappedDiskVectorTest, set_detects_truncated_file) {
           _exit(1);
         }
 
-        MappedDiskVectorOptions options;
-        options.useSigbusProtection = true;
-        auto mdv = MappedDiskVector<U64>::open(mdvPath, options);
+        auto mdv = MappedDiskVector<U64>::open(mdvPath);
 
         int fd = ::open(mdvPath.c_str(), O_RDWR);
         if (fd < 0 || ftruncate(fd, 32) != 0) {

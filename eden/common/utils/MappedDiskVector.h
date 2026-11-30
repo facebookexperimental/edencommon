@@ -12,7 +12,6 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <functional>
 #include <type_traits>
 
@@ -31,11 +30,6 @@
 #endif
 
 namespace facebook::eden {
-
-struct MappedDiskVectorOptions {
-  // The caller must first call sigbus_install_handler().
-  bool useSigbusProtection{false};
-};
 
 namespace detail {
 
@@ -143,8 +137,7 @@ class MappedDiskVector {
   template <typename... OldVersions>
   static MappedDiskVector open(
       folly::StringPiece path,
-      std::function<void()> afterMmap = nullptr,
-      MappedDiskVectorOptions options = {}) {
+      std::function<void()> afterMmap = nullptr) {
     folly::File file{path, O_RDWR | O_CREAT | O_CLOEXEC, 0600};
 
     if (!file.try_lock()) {
@@ -156,7 +149,7 @@ class MappedDiskVector {
         fstat(file.fd(), &st), "fstat failed on MappedDiskVector path ", path);
 
     if (st.st_size == 0) {
-      return initializeFromScratch(std::move(file), options);
+      return initializeFromScratch(std::move(file));
     }
 
     Header header;
@@ -208,11 +201,7 @@ class MappedDiskVector {
                 header.recordSize));
       }
       return MappedDiskVector{
-          std::move(file),
-          st.st_size,
-          header.entryCount,
-          std::move(afterMmap),
-          options};
+          std::move(file), st.st_size, header.entryCount, std::move(afterMmap)};
     }
 
     // Try to migrate from an old record format if any match.
@@ -235,7 +224,6 @@ class MappedDiskVector {
             st.st_size,
             header.entryCount,
             i,
-            options,
             [](const auto& from) { return T{from}; });
       }
     }
@@ -253,27 +241,18 @@ class MappedDiskVector {
             header.recordVersion));
   }
 
-  template <typename... OldVersions>
-  static MappedDiskVector open(
-      folly::StringPiece path,
-      MappedDiskVectorOptions options) {
-    return open<OldVersions...>(path, nullptr, options);
-  }
-
   /**
    * Creates a new MappedDiskVector at the specified path, overwriting any that
    * was there prior.
    */
-  static MappedDiskVector createOrOverwrite(
-      folly::StringPiece path,
-      MappedDiskVectorOptions options = {}) {
+  static MappedDiskVector createOrOverwrite(folly::StringPiece path) {
     folly::File file{
         path, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600};
     if (!file.try_lock()) {
       folly::throwSystemError("failed to acquire lock on ", path);
     }
 
-    return initializeFromScratch(std::move(file), options);
+    return initializeFromScratch(std::move(file));
   }
 
   explicit MappedDiskVector() = delete;
@@ -281,8 +260,7 @@ class MappedDiskVector {
   MappedDiskVector& operator=(const MappedDiskVector&) = delete;
 
   MappedDiskVector(MappedDiskVector&& other) noexcept
-      : file_(std::move(other.file_)),
-        useSigbusProtection_(other.useSigbusProtection_) {
+      : file_(std::move(other.file_)) {
     begin_ = other.begin_;
     end_ = other.end_;
     map_ = other.map_;
@@ -304,7 +282,6 @@ class MappedDiskVector {
     end_ = other.end_;
     map_ = other.map_;
     mapSizeInBytes_ = other.mapSizeInBytes_;
-    useSigbusProtection_ = other.useSigbusProtection_;
 
     other.begin_ = nullptr;
     other.end_ = nullptr;
@@ -431,25 +408,19 @@ class MappedDiskVector {
 
   void copyFromMapped(void* destination, const void* source, size_t length)
       const {
-    if (useSigbusProtection_) {
-      if (!sigbus_try_memcpy(destination, source, length)) {
-        throw std::runtime_error("failed to read MappedDiskVector entry");
-      }
-      return;
+    if (!sigbus_try_memcpy(destination, source, length)) {
+      throw std::runtime_error("failed to read MappedDiskVector entry");
     }
-    std::memcpy(destination, source, length);
   }
 
   void copyToMapped(void* destination, const void* source, size_t length)
       const {
-    if (useSigbusProtection_) {
-      if (!sigbus_try_memcpy(destination, source, length)) {
-        throw std::runtime_error("failed to write MappedDiskVector entry");
-      }
-      return;
+    if (!sigbus_is_protected()) {
+      populateForWrite(destination, length);
     }
-    populateForWrite(destination, length);
-    std::memcpy(destination, source, length);
+    if (!sigbus_try_memcpy(destination, source, length)) {
+      throw std::runtime_error("failed to write MappedDiskVector entry");
+    }
   }
 
   void writeEntryCount(size_t count) {
@@ -464,15 +435,12 @@ class MappedDiskVector {
         "entry count must be naturally aligned for a single store");
     uint64_t* entryCount = &static_cast<Header*>(map_)->entryCount;
     const uint64_t value = count;
-    if (useSigbusProtection_) {
-      if (!sigbus_try_store_u64(entryCount, value)) {
-        throw std::runtime_error(
-            "failed to write MappedDiskVector entry count");
-      }
-      return;
+    if (!sigbus_is_protected()) {
+      populateForWrite(entryCount, sizeof(*entryCount));
     }
-    populateForWrite(entryCount, sizeof(*entryCount));
-    *static_cast<volatile uint64_t*>(entryCount) = value;
+    if (!sigbus_try_store_u64(entryCount, value)) {
+      throw std::runtime_error("failed to write MappedDiskVector entry count");
+    }
   }
 
   // Pre-fault pages with write intent to detect disk-full errors as exceptions
@@ -538,9 +506,7 @@ class MappedDiskVector {
 #endif
   }
 
-  static MappedDiskVector initializeFromScratch(
-      folly::File file,
-      MappedDiskVectorOptions options) {
+  static MappedDiskVector initializeFromScratch(folly::File file) {
     // Start the file large enough to handle the header and a little under one
     // round one of growth.
     constexpr size_t initialSize = GROWTH_IN_PAGES * detail::kPageSize;
@@ -564,19 +530,20 @@ class MappedDiskVector {
       throw std::runtime_error("Failed to write complete initial header");
     }
 
-    return MappedDiskVector{
-        std::move(file), initialSize, header.entryCount, nullptr, options};
+    return MappedDiskVector{std::move(file), initialSize, header.entryCount};
   }
 
   explicit MappedDiskVector(
       folly::File file,
       off_t fileSize,
       size_t currentEntryCount,
-      const std::function<void()>& afterMmap = nullptr,
-      MappedDiskVectorOptions options = {})
-      : file_(std::move(file)),
-        useSigbusProtection_(
-            options.useSigbusProtection && sigbus_is_protected()) {
+      const std::function<void()>& afterMmap = nullptr)
+      : file_(std::move(file)) {
+    if (auto error = sigbus_install_handler()) {
+      folly::throwSystemErrorExplicit(
+          error, "failed to install sigbus-memops SIGBUS handler");
+    }
+
     // It's worth keeping the file and mapping a whole number of pages to
     // avoid wasting an partial page at the end.  Note that this is an
     // optimization and it doesn't matter if kPageSize differs from the
@@ -649,7 +616,6 @@ class MappedDiskVector {
   size_t mapSizeInBytes_{0}; // must be nonzero, multiple of page size
 
   folly::File file_;
-  bool useSigbusProtection_{false};
 
   template <typename T_, typename... OldVersions>
   friend struct detail::Migrator;
@@ -665,7 +631,6 @@ struct Migrator<T> {
       off_t /*fileSize*/,
       size_t /*currentEntryCount*/,
       size_t /*oldVersionIndex*/,
-      MappedDiskVectorOptions /*options*/,
       ConvertFn /*convert*/) {
     EDEN_BUG() << "oldVersionIndex >= sizeof...(OldVersions)";
   }
@@ -680,7 +645,6 @@ struct Migrator<T, First, Rest...> {
       off_t fileSize,
       size_t currentEntryCount,
       size_t oldVersionIndex,
-      MappedDiskVectorOptions options,
       ConvertFn convert) {
     using namespace folly::literals;
 
@@ -691,10 +655,10 @@ struct Migrator<T, First, Rest...> {
       // Load it, migrate each element to a new temporary file, and move the
       // temporary file over the original.
       MappedDiskVector<First> original{
-          std::move(file), fileSize, currentEntryCount, nullptr, options};
+          std::move(file), fileSize, currentEntryCount};
 
       auto tmpPath = folly::to<std::string>(path, ".tmp");
-      auto newVector = MappedDiskVector<T>::createOrOverwrite(tmpPath, options);
+      auto newVector = MappedDiskVector<T>::createOrOverwrite(tmpPath);
       try {
         // TODO: newVector.reserve
         for (size_t i = 0; i < original.size(); ++i) {
@@ -719,7 +683,6 @@ struct Migrator<T, First, Rest...> {
         fileSize,
         currentEntryCount,
         oldVersionIndex - 1,
-        options,
         [=](const auto& from) { return convert(First{from}); });
   }
 };
