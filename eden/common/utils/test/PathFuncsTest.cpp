@@ -801,6 +801,21 @@ TEST(PathFuncs, findParent) {
   EXPECT_TRUE(it == path.allPaths().end());
 }
 
+TEST(PathFuncs, remainderAtStartPosition) {
+  const auto rel = "foo"_pc + "bar"_pc;
+  EXPECT_EQ(rel.view(), rel.allPaths().begin().remainder().view());
+  EXPECT_EQ(rel.view(), rel.findParent(""_relpath).remainder().view());
+  auto rallPathsLast = rel.rallPaths().end();
+  --rallPathsLast;
+  EXPECT_EQ(rel.view(), rallPathsLast.remainder().view());
+
+  const auto topLevel = kRootAbsPath + "foo"_pc;
+  const auto nested = topLevel + "bar"_pc;
+  EXPECT_EQ("foo", kRootAbsPath.relativize(topLevel).view());
+  EXPECT_EQ(rel, kRootAbsPath.relativize(nested));
+  EXPECT_EQ("", kRootAbsPath.relativize(kRootAbsPath).view());
+}
+
 TEST(PathFuncs, fmt) {
   // Test using fmt::format with all of the various path types
   PathComponentPiece comp("foo");

@@ -2090,13 +2090,15 @@ namespace detail {
 template <typename Piece, bool IsReverse>
 RelativePathPiece ComposedPathIterator<Piece, IsReverse>::remainder() const {
   XCHECK_NE(pos_, nullptr);
-  if (pos_ < path_.data() + path_.size()) {
-    return RelativePathPiece(
-        string_view_range(pos_ + 1, path_.data() + path_.size()),
-        detail::SkipPathSanityCheck());
-  } else {
+  const char* const end = path_.data() + path_.size();
+  if (pos_ >= end) {
     return RelativePathPiece();
   }
+  // pos_ points at the separator before the remainder, except at the start
+  // position, where it points at the first character of the first component.
+  const char* const begin = isDirSeparator(*pos_) ? pos_ + 1 : pos_;
+  return RelativePathPiece(
+      string_view_range(begin, end), detail::SkipPathSanityCheck());
 }
 } // namespace detail
 
