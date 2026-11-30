@@ -10,6 +10,7 @@
 #include <assert.h>
 #include <stddef.h>
 #include <atomic>
+#include <utility>
 
 namespace facebook::eden {
 
@@ -134,9 +135,13 @@ class RefPtr : private RefPtrBase {
   /**
    * Self-move leaves the pointer in an empty state. This saves a branch on
    * every move.
+   *
+   * `old` releases the previous reference on return, after both pointers are
+   * updated, because releasing it may destroy the object that owns `that` or
+   * `*this`.
    */
   RefPtr& operator=(RefPtr&& that) noexcept {
-    decRef();
+    RefPtr old{ptr_};
     ptr_ = that.ptr_;
     that.ptr_ = kNull;
     return *this;
@@ -203,8 +208,7 @@ class RefPtr : private RefPtrBase {
    * Releases the reference, if any, and clears this pointer.
    */
   void reset() noexcept {
-    decRef();
-    ptr_ = kNull;
+    RefPtr old{std::exchange(ptr_, kNull)};
   }
 
   explicit operator bool() const noexcept {

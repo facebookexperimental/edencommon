@@ -90,6 +90,70 @@ TEST(RefCounted, reset) {
   EXPECT_FALSE(ptr);
 }
 
+struct ListNode : RefCounted {
+  ~ListNode() {
+    ++destroyed;
+  }
+  static inline int destroyed = 0;
+  RefPtr<ListNode> next;
+};
+
+// Popping the head of a list: the moved-from RefPtr is owned by the object
+// that the assignment releases.
+TEST(RefCounted, move_assign_from_member_of_released_object) {
+  ListNode::destroyed = 0;
+  auto head = makeRefPtr<ListNode>();
+  head->next = makeRefPtr<ListNode>();
+  ListNode* second = head->next.get();
+  head = std::move(head->next);
+  EXPECT_EQ(head.get(), second);
+  EXPECT_FALSE(head->next);
+  EXPECT_EQ(1, ListNode::destroyed);
+}
+
+struct SelfOwned : RefCounted {
+  ~SelfOwned() {
+    ++destroyed;
+  }
+  static inline int destroyed = 0;
+  RefPtr<SelfOwned> self;
+};
+
+// An object that keeps itself alive and then drops its own reference.
+TEST(RefCounted, reset_reference_owned_by_its_own_object) {
+  SelfOwned::destroyed = 0;
+  auto ptr = makeRefPtr<SelfOwned>();
+  SelfOwned* raw = ptr.get();
+  raw->self = std::move(ptr);
+  raw->self.reset();
+  EXPECT_EQ(1, SelfOwned::destroyed);
+}
+
+// Assigning into a RefPtr that is owned by the object it releases. Destroying
+// the old object also releases the new one, which only it referenced.
+TEST(RefCounted, move_assign_into_reference_owned_by_its_own_object) {
+  SelfOwned::destroyed = 0;
+  auto ptr = makeRefPtr<SelfOwned>();
+  SelfOwned* raw = ptr.get();
+  raw->self = std::move(ptr);
+  raw->self = makeRefPtr<SelfOwned>();
+  EXPECT_EQ(2, SelfOwned::destroyed);
+}
+
+struct Counted : RefCounted {
+  using RefCounted::isUnique;
+};
+
+// Self-move empties the pointer and gives up its reference.
+TEST(RefCounted, self_move_releases_its_reference) {
+  auto ptr = makeRefPtr<Counted>();
+  auto other = ptr.copy();
+  RefPtr<Counted>& alias = ptr;
+  ptr = std::move(alias);
+  EXPECT_FALSE(ptr);
+  EXPECT_TRUE(other->isUnique());
+}
+
 struct Base : RefCounted {
   virtual char get() {
     return 'b';
