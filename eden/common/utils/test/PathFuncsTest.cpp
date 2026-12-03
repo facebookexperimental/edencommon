@@ -779,20 +779,16 @@ TEST(PathFuncs, isSubDir) {
   EXPECT_FALSE(isParent("foo/bar/baz", "foo/bar"));
 
   if (folly::kIsWindows) {
-    // FIXME: RelativePathBase::findParent() compares prefixes byte-for-byte
-    // instead of treating '/' and '\' as equivalent separators on Windows.
-    // Once fixed, the six true parent/subdir checks below should be
-    // EXPECT_TRUE.
-    EXPECT_FALSE(isSubdir("foo/bar/baz", "foo\\bar"));
-    EXPECT_FALSE(isSubdir("foo\\bar\\baz", "foo/bar"));
-    EXPECT_FALSE(isSubdir("a/b\\c\\d", "a\\b/c"));
+    EXPECT_TRUE(isSubdir("foo/bar/baz", "foo\\bar"));
+    EXPECT_TRUE(isSubdir("foo\\bar\\baz", "foo/bar"));
+    EXPECT_TRUE(isSubdir("a/b\\c\\d", "a\\b/c"));
     EXPECT_FALSE(isSubdir("foo/bar/baz", "foo\\bar\\baz"));
     EXPECT_FALSE(isSubdir("foo/barbaz", "foo\\bar"));
     EXPECT_FALSE(isSubdir("foo/bar/baz", "foo\\BAR"));
 
-    EXPECT_FALSE(isParent("foo\\bar", "foo/bar/baz"));
-    EXPECT_FALSE(isParent("foo/bar", "foo\\bar\\baz"));
-    EXPECT_FALSE(isParent("a\\b/c", "a/b\\c\\d"));
+    EXPECT_TRUE(isParent("foo\\bar", "foo/bar/baz"));
+    EXPECT_TRUE(isParent("foo/bar", "foo\\bar\\baz"));
+    EXPECT_TRUE(isParent("a\\b/c", "a/b\\c\\d"));
     EXPECT_FALSE(isParent("foo\\bar\\baz", "foo/bar/baz"));
     EXPECT_FALSE(isParent("foo\\bar", "foo/barbaz"));
   } else {
@@ -823,18 +819,25 @@ TEST(PathFuncs, findParent) {
   EXPECT_TRUE(it == path.allPaths().end());
 
   if (folly::kIsWindows) {
-    // FIXME: Once findParent() treats '/' and '\' as equivalent on Windows,
-    // all three lookups below should match their parent prefixes.
     it = path.findParent("foo\\bar"_relpath);
-    EXPECT_TRUE(it == path.allPaths().end());
+    parents = vector<RelativePathPiece>(it, path.allPaths().end());
+    EXPECT_EQ(2, parents.size());
+    EXPECT_EQ("foo/bar"_relpath, parents.at(0));
+    EXPECT_EQ("foo/bar/baz"_relpath, parents.at(1));
 
     RelativePath winPath("foo\\bar\\baz");
     it = winPath.findParent("foo/bar"_relpath);
-    EXPECT_TRUE(it == winPath.allPaths().end());
+    parents = vector<RelativePathPiece>(it, winPath.allPaths().end());
+    EXPECT_EQ(2, parents.size());
+    EXPECT_EQ("foo/bar"_relpath, parents.at(0));
+    EXPECT_EQ("foo/bar/baz"_relpath, parents.at(1));
 
     RelativePath mixedPath("a/b\\c\\d");
     it = mixedPath.findParent("a\\b/c"_relpath);
-    EXPECT_TRUE(it == mixedPath.allPaths().end());
+    parents = vector<RelativePathPiece>(it, mixedPath.allPaths().end());
+    EXPECT_EQ(2, parents.size());
+    EXPECT_EQ("a/b/c"_relpath, parents.at(0));
+    EXPECT_EQ("a/b/c/d"_relpath, parents.at(1));
   } else {
     it = path.findParent("foo\\bar"_relpath);
     EXPECT_TRUE(it == path.allPaths().end());

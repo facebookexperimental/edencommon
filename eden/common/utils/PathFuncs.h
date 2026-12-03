@@ -1466,8 +1466,10 @@ class RelativePathBase : public ComposedPathBase<
     if (!isDirSeparator(this->path_[parentPiece.size()])) {
       return allPaths().end();
     }
-    std::string_view prefix{this->path_.data(), parentPiece.size()};
-    if (prefix != parentPiece) {
+    RelativePathPiece prefix{
+        std::string_view{this->path_.data(), parentPiece.size()},
+        SkipPathSanityCheck{}};
+    if (prefix != parent) {
       return allPaths().end();
     }
     return iterator(this->piece(), this->view().data() + parentPiece.size());
