@@ -1412,6 +1412,7 @@ TEST(PathFuncs, move_or_copy) {
       *copied += 1;
     }
     T(T&& other) noexcept : copied{other.copied}, moved{other.moved} {
+      other.wasMovedFrom = true;
       *moved += 1;
     }
     T& operator=(const T& other) {
@@ -1423,9 +1424,12 @@ TEST(PathFuncs, move_or_copy) {
     T& operator=(T&& other) {
       copied = other.copied;
       moved = other.moved;
+      other.wasMovedFrom = true;
       *moved += 1;
       return *this;
     }
+
+    bool wasMovedFrom{false};
 
    private:
     uint32_t* copied;
@@ -1437,9 +1441,11 @@ TEST(PathFuncs, move_or_copy) {
 
   T t1{&copied, &moved};
   [[maybe_unused]] auto t2 = detail::move_or_copy(t1);
+  EXPECT_TRUE(t1.wasMovedFrom);
   if (detail::kPathsAreCopiedOnMove) {
     EXPECT_EQ(copied, 1);
-    EXPECT_EQ(moved, 1);
+    // Returning the named copy can add a move if the compiler doesn't elide it.
+    EXPECT_LE(moved, 2);
   } else {
     EXPECT_EQ(copied, 0);
     EXPECT_EQ(moved, 1);
