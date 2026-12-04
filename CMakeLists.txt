@@ -5,7 +5,7 @@
 
 
 # Cmake Project setup
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.17 FATAL_ERROR)
 set_property(GLOBAL PROPERTY GLOBAL_DEPENDS_NO_CYCLES ON)
 
 project("edencommon" LANGUAGES CXX C)
