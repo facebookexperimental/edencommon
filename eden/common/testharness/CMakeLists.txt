@@ -20,7 +20,6 @@ target_link_libraries(
     ${BOOST_LIBRARIES}
     Folly::folly_test_util
     ${LIBGMOCK_LIBRARIES}
-    ${GLOG_LIBRARY}
 )
 
 target_include_directories(

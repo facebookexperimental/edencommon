@@ -39,7 +39,6 @@ target_link_libraries(
   edencommon_utils
   PUBLIC
     Folly::folly
-    glog::glog
     Boost::filesystem
 )
 
