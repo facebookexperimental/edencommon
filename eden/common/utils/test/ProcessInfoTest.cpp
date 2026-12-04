@@ -11,6 +11,10 @@
 #include <folly/portability/Unistd.h>
 #include <sys/types.h>
 
+#ifndef _WIN32
+#include <pwd.h>
+#endif
+
 namespace facebook::eden {
 
 class ProcessInfoTest : public ::testing::Test {};
@@ -18,18 +22,14 @@ class ProcessInfoTest : public ::testing::Test {};
 #ifndef __APPLE__
 
 TEST_F(ProcessInfoTest, readUserInfoForCurrentProcess) {
-  // Test reading user info for the current process
-  auto config = ReadUserInfoConfig{.resolveRootUser = true};
-  auto userInfo = readUserInfo(getpid(), config);
+  auto userInfo = readUserInfo(getpid(), ReadUserInfoConfig{});
+  ASSERT_TRUE(userInfo.has_value());
 
-  EXPECT_TRUE(userInfo.has_value());
-  // Verify that the UID matches the current user's UID
-  EXPECT_EQ(userInfo->ruid, getuid());
+  const auto uid = getuid();
+  EXPECT_EQ(userInfo->ruid, uid);
 
-  // For a normal user process, sudoUser should be nullopt
-  auto username = getlogin();
-  if (username != nullptr) {
-    EXPECT_EQ(userInfo->getRealUsername(), username);
+  if (const auto* account = getpwuid(uid)) {
+    EXPECT_EQ(userInfo->getRealUsername(), account->pw_name);
   }
 }
 
@@ -45,9 +45,9 @@ TEST_F(ProcessInfoTest, readUserInfoForNonExistentProcess) {
 }
 
 TEST_F(ProcessInfoTest, testUidToUsername) {
-  auto username = getlogin();
-  if (username != nullptr) {
-    EXPECT_EQ(ProcessUserInfo::uidToUsername(getuid()), username);
+  const auto uid = getuid();
+  if (const auto* account = getpwuid(uid)) {
+    EXPECT_EQ(ProcessUserInfo::uidToUsername(uid), account->pw_name);
   }
 }
 
