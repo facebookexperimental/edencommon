@@ -1454,7 +1454,9 @@ class RelativePathBase : public ComposedPathBase<
    * It can be incremented forwards or backwards until either end of this
    * range.
    */
-  iterator findParent(const RelativePathPiece& parent) const {
+  iterator findParent(
+      const RelativePathPiece& parent,
+      CaseSensitivity caseSensitivity = CaseSensitivity::Sensitive) const {
     auto parentPiece = parent.view();
     if (this->path_.size() <= parentPiece.size()) {
       return allPaths().end();
@@ -1469,7 +1471,7 @@ class RelativePathBase : public ComposedPathBase<
     RelativePathPiece prefix{
         std::string_view{this->path_.data(), parentPiece.size()},
         SkipPathSanityCheck{}};
-    if (prefix != parent) {
+    if (!isPathPieceEqual(prefix, parent, caseSensitivity)) {
       return allPaths().end();
     }
     return iterator(this->piece(), this->view().data() + parentPiece.size());
@@ -1518,15 +1520,19 @@ class RelativePathBase : public ComposedPathBase<
   /** Return true if this path is a subdirectory of the specified path
    * Returns false if the two paths refer to the exact same directory.
    */
-  bool isSubDirOf(const RelativePathPiece& other) const {
-    return this->findParent(other) != allPaths().end();
+  bool isSubDirOf(
+      const RelativePathPiece& other,
+      CaseSensitivity caseSensitivity = CaseSensitivity::Sensitive) const {
+    return this->findParent(other, caseSensitivity) != allPaths().end();
   }
 
   /** Return true if this path is a parent directory of the specified path
    * Returns false if the two paths refer to the exact same directory.
    */
-  bool isParentDirOf(const RelativePathPiece& other) const {
-    return other.findParent(*this) != other.allPaths().end();
+  bool isParentDirOf(
+      const RelativePathPiece& other,
+      CaseSensitivity caseSensitivity = CaseSensitivity::Sensitive) const {
+    return other.findParent(*this, caseSensitivity) != other.allPaths().end();
   }
 
   /** Returns the substring of this path.

@@ -778,6 +778,22 @@ TEST(PathFuncs, isSubDir) {
   EXPECT_FALSE(isParent("foo/bar", "foo/barbaz"));
   EXPECT_FALSE(isParent("foo/bar/baz", "foo/bar"));
 
+  EXPECT_FALSE(isSubdir("foo/BAR/baz", "FOO/bar"));
+  EXPECT_TRUE("foo/BAR/baz"_relpath.isSubDirOf(
+      "FOO/bar"_relpath, CaseSensitivity::Insensitive));
+  EXPECT_FALSE("foo/barbaz"_relpath.isSubDirOf(
+      "FOO/bar"_relpath, CaseSensitivity::Insensitive));
+  EXPECT_FALSE("foo/BAR"_relpath.isSubDirOf(
+      "FOO/bar"_relpath, CaseSensitivity::Insensitive));
+
+  EXPECT_FALSE(isParent("FOO/bar", "foo/BAR/baz"));
+  EXPECT_TRUE("FOO/bar"_relpath.isParentDirOf(
+      "foo/BAR/baz"_relpath, CaseSensitivity::Insensitive));
+  EXPECT_FALSE("FOO/bar"_relpath.isParentDirOf(
+      "foo/barbaz"_relpath, CaseSensitivity::Insensitive));
+  EXPECT_FALSE("FOO/bar"_relpath.isParentDirOf(
+      "foo/BAR"_relpath, CaseSensitivity::Insensitive));
+
   if (folly::kIsWindows) {
     EXPECT_TRUE(isSubdir("foo/bar/baz", "foo\\bar"));
     EXPECT_TRUE(isSubdir("foo\\bar\\baz", "foo/bar"));
@@ -785,12 +801,16 @@ TEST(PathFuncs, isSubDir) {
     EXPECT_FALSE(isSubdir("foo/bar/baz", "foo\\bar\\baz"));
     EXPECT_FALSE(isSubdir("foo/barbaz", "foo\\bar"));
     EXPECT_FALSE(isSubdir("foo/bar/baz", "foo\\BAR"));
+    EXPECT_TRUE("foo/BAR/baz"_relpath.isSubDirOf(
+        "FOO\\bar"_relpath, CaseSensitivity::Insensitive));
 
     EXPECT_TRUE(isParent("foo\\bar", "foo/bar/baz"));
     EXPECT_TRUE(isParent("foo/bar", "foo\\bar\\baz"));
     EXPECT_TRUE(isParent("a\\b/c", "a/b\\c\\d"));
     EXPECT_FALSE(isParent("foo\\bar\\baz", "foo/bar/baz"));
     EXPECT_FALSE(isParent("foo\\bar", "foo/barbaz"));
+    EXPECT_TRUE("FOO\\bar"_relpath.isParentDirOf(
+        "foo/BAR/baz"_relpath, CaseSensitivity::Insensitive));
   } else {
     EXPECT_FALSE(isSubdir("foo/bar/baz", "foo\\bar"));
     EXPECT_FALSE(isParent("foo\\bar", "foo/bar/baz"));
@@ -818,6 +838,21 @@ TEST(PathFuncs, findParent) {
   it = path.findParent("foo/bar/baz"_relpath);
   EXPECT_TRUE(it == path.allPaths().end());
 
+  RelativePath mixedCasePath("foo/BAR/baz");
+  it = mixedCasePath.findParent("FOO/bar"_relpath);
+  EXPECT_TRUE(it == mixedCasePath.allPaths().end());
+
+  it =
+      mixedCasePath.findParent("FOO/bar"_relpath, CaseSensitivity::Insensitive);
+  parents = vector<RelativePathPiece>(it, mixedCasePath.allPaths().end());
+  EXPECT_EQ(2, parents.size());
+  EXPECT_EQ("foo/BAR"_relpath, parents.at(0));
+  EXPECT_EQ("foo/BAR/baz"_relpath, parents.at(1));
+
+  it = mixedCasePath.findParent(
+      "FOO/bar/BAZ"_relpath, CaseSensitivity::Insensitive);
+  EXPECT_TRUE(it == mixedCasePath.allPaths().end());
+
   if (folly::kIsWindows) {
     it = path.findParent("foo\\bar"_relpath);
     parents = vector<RelativePathPiece>(it, path.allPaths().end());
@@ -838,6 +873,13 @@ TEST(PathFuncs, findParent) {
     EXPECT_EQ(2, parents.size());
     EXPECT_EQ("a/b/c"_relpath, parents.at(0));
     EXPECT_EQ("a/b/c/d"_relpath, parents.at(1));
+
+    it = mixedCasePath.findParent(
+        "FOO\\bar"_relpath, CaseSensitivity::Insensitive);
+    parents = vector<RelativePathPiece>(it, mixedCasePath.allPaths().end());
+    EXPECT_EQ(2, parents.size());
+    EXPECT_EQ("foo/BAR"_relpath, parents.at(0));
+    EXPECT_EQ("foo/BAR/baz"_relpath, parents.at(1));
   } else {
     it = path.findParent("foo\\bar"_relpath);
     EXPECT_TRUE(it == path.allPaths().end());
