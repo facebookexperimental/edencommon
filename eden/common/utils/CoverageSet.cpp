@@ -56,8 +56,9 @@ void CoverageSet::add(size_t begin, size_t end) {
   // reinsertion. At the cost of some additional checks, the rebalances could be
   // avoided. This optimization probably isn't worth much under typical usage.
 
-  if (left != set_.end() && left->end == begin) {
+  if (left != set_.end() && left->end >= begin) {
     begin = left->begin;
+    end = std::max(end, left->end);
     erase(left);
   }
   while (right != set_.end() && end >= right->begin) {

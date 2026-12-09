@@ -95,3 +95,40 @@ TEST(CoverageSetTest, merge_can_replace_many_nodes) {
   EXPECT_FALSE(s.covers(7, 9));
   EXPECT_TRUE(s.covers(1, 8));
 }
+
+TEST(CoverageSetTest, left_overlap_merges_before_adjacent_extension) {
+  CoverageSet s;
+  s.add(0, 5);
+  s.add(3, 7);
+  EXPECT_EQ(1, s.getIntervalCount());
+  EXPECT_TRUE(s.covers(0, 7));
+  EXPECT_FALSE(s.covers(0, 8));
+
+  s.add(7, 10);
+  EXPECT_EQ(1, s.getIntervalCount());
+  EXPECT_TRUE(s.covers(0, 10));
+  EXPECT_FALSE(s.covers(0, 11));
+}
+
+TEST(CoverageSetTest, contained_range_preserves_coverage_from_its_begin) {
+  CoverageSet s;
+  s.add(0, 10);
+  s.add(3, 7);
+  EXPECT_EQ(1, s.getIntervalCount());
+  EXPECT_TRUE(s.covers(0, 10));
+  EXPECT_TRUE(s.covers(3, 10));
+  EXPECT_FALSE(s.covers(0, 11));
+}
+
+TEST(CoverageSetTest, overlapping_range_merges_intervals_on_both_sides) {
+  CoverageSet s;
+  s.add(0, 5);
+  s.add(8, 10);
+  EXPECT_EQ(2, s.getIntervalCount());
+  EXPECT_FALSE(s.covers(0, 10));
+
+  s.add(3, 9);
+  EXPECT_EQ(1, s.getIntervalCount());
+  EXPECT_TRUE(s.covers(0, 10));
+  EXPECT_FALSE(s.covers(0, 11));
+}
