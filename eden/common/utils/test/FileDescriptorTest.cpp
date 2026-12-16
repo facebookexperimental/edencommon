@@ -7,7 +7,7 @@
 
 #include "eden/common/utils/FileDescriptor.h"
 #include <folly/portability/GTest.h>
-#include <folly/test/TestUtils.h>
+#include <folly/testing/TestUtils.h>
 #include <list>
 
 #include "eden/common/testharness/TempFile.h"

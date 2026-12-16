@@ -14,7 +14,7 @@
 #include <folly/io/async/EventBase.h>
 #include <folly/portability/GTest.h>
 #include <folly/portability/Sockets.h>
-#include <folly/test/TestUtils.h>
+#include <folly/testing/TestUtils.h>
 #include <chrono>
 
 using facebook::eden::IoFuture;

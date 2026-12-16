@@ -9,7 +9,7 @@
 
 #include <folly/String.h>
 #include <folly/portability/GTest.h>
-#include <folly/test/TestUtils.h>
+#include <folly/testing/TestUtils.h>
 #include <list>
 
 #include "eden/common/utils/PathFuncs.h"

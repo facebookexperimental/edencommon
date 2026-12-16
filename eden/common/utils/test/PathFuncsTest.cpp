@@ -15,8 +15,8 @@
 #include <folly/portability/GTest.h>
 #include <folly/portability/SysStat.h>
 #include <folly/portability/Unistd.h>
-#include <folly/test/TestUtils.h>
 #include <folly/testing/TestUtil.h>
+#include <folly/testing/TestUtils.h>
 #include <sstream>
 
 #include "eden/common/testharness/TempFile.h"

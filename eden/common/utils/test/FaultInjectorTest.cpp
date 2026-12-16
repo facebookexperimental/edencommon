@@ -16,7 +16,7 @@
 #include <folly/logging/LoggerDB.h>
 #include <folly/portability/GTest.h>
 #include <folly/stop_watch.h>
-#include <folly/test/TestUtils.h>
+#include <folly/testing/TestUtils.h>
 
 using namespace facebook::eden;
 using namespace std::chrono_literals;
