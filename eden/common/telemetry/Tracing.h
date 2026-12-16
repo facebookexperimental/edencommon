@@ -91,7 +91,7 @@ class ThreadLocalTracePoints {
 
 class TraceRequestData : public folly::RequestData {
  public:
-  bool hasCallback() override {
+  bool hasCallback() noexcept override {
     return false;
   }
 
