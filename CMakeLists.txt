@@ -61,23 +61,24 @@ include_directories(${FOLLY_INCLUDE_DIR})
 
 find_package(Boost 1.69.0 REQUIRED COMPONENTS filesystem)
 
-# If fb303 is being built from source (FetchContent), skip find_package
-if (NOT DEFINED fb303_SOURCE_DIR)
-  find_package(fb303 CONFIG REQUIRED)
-endif()
-include_directories(${FB303_INCLUDE_DIR})
+option(EDENCOMMON_BUILD_TELEMETRY "Build the fb303-backed telemetry library" ON)
+if (EDENCOMMON_BUILD_TELEMETRY)
+  # A parent project may already be building these with FetchContent.
+  if (NOT DEFINED fb303_SOURCE_DIR)
+    find_package(fb303 CONFIG REQUIRED)
+  endif()
+  include_directories(${FB303_INCLUDE_DIR})
 
-# If wangle/fbthrift are being built from source (FetchContent), skip
-# find_package
-if (NOT DEFINED wangle_SOURCE_DIR)
-  find_package(wangle CONFIG REQUIRED)
-endif()
-include_directories(${WANGLE_INCLUDE_DIR})
+  if (NOT DEFINED wangle_SOURCE_DIR)
+    find_package(wangle CONFIG REQUIRED)
+  endif()
+  include_directories(${WANGLE_INCLUDE_DIR})
 
-if (NOT DEFINED fbthrift_SOURCE_DIR)
-  find_package(FBThrift CONFIG REQUIRED COMPONENTS cpp2 py)
+  if (NOT DEFINED fbthrift_SOURCE_DIR)
+    find_package(FBThrift CONFIG REQUIRED COMPONENTS cpp2 py)
+  endif()
+  include_directories(${FBTHRIFT_INCLUDE_DIR})
 endif()
-include_directories(${FBTHRIFT_INCLUDE_DIR})
 
 # A parent project's BUILD_TESTS is for its own tests.
 if (NOT CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
@@ -98,7 +99,9 @@ if (LIBGMOCK_FOUND)
 endif()
 
 add_subdirectory(eden/common/os)
-add_subdirectory(eden/common/telemetry)
+if (EDENCOMMON_BUILD_TELEMETRY)
+  add_subdirectory(eden/common/telemetry)
+endif()
 if (LIBGMOCK_FOUND)
   add_subdirectory(eden/common/testharness)
 endif()

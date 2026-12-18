@@ -7,7 +7,6 @@ add_executable(
   utils_test
     FileDescriptorTest.cpp
     FileUtilsTest.cpp
-    GlobPathTest.cpp
     OptionSetTest.cpp
     ImmediateFutureTest.cpp
     IoFutureTest.cpp
@@ -32,10 +31,14 @@ target_link_libraries(
   PUBLIC
     edencommon_utils
     edencommon_testharness
-    FBThrift::thriftcpp2
     Folly::folly
     Folly::folly_test_util
     ${LIBGMOCK_LIBRARIES}
 )
+
+if (TARGET FBThrift::thriftcpp2)
+  target_sources(utils_test PRIVATE GlobPathTest.cpp)
+  target_link_libraries(utils_test PRIVATE FBThrift::thriftcpp2)
+endif()
 
 gtest_discover_tests(utils_test)
