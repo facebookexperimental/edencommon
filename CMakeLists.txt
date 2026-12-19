@@ -43,42 +43,44 @@ set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake"
   ${CMAKE_MODULE_PATH})
 
 include(FBCompilerSettings)
-
-# Setup all the CMake include directories so we can access all the
-# dependenciew we need.
-set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake"
-  "${CMAKE_CURRENT_SOURCE_DIR}/build/fbcode_builder/CMake"
-  ${CMAKE_MODULE_PATH})
+include(FBFetchFromManifest)
+fb_fetch_as_of_head()
 
 find_package(Gflags REQUIRED)
 include_directories(${GFLAGS_INCLUDE_DIR})
 
-# If folly is being built from source (FetchContent), skip find_package
-if (NOT DEFINED folly_SOURCE_DIR)
-  find_package(folly CONFIG REQUIRED)
-endif()
+# Folly fetches only the Boost libraries requested by its parent.
+list(APPEND BOOST_INCLUDE_LIBRARIES filesystem)
+fb_find_or_fetch(folly)
 include_directories(${FOLLY_INCLUDE_DIR})
 
 find_package(Boost 1.69.0 REQUIRED COMPONENTS filesystem)
+find_package(fmt CONFIG REQUIRED)
 
+set(edencommon_deps Folly::folly)
 option(EDENCOMMON_BUILD_TELEMETRY "Build the fb303-backed telemetry library" ON)
 if (EDENCOMMON_BUILD_TELEMETRY)
-  # A parent project may already be building these with FetchContent.
-  if (NOT DEFINED fb303_SOURCE_DIR)
-    find_package(fb303 CONFIG REQUIRED)
-  endif()
-  include_directories(${FB303_INCLUDE_DIR})
-
-  if (NOT DEFINED wangle_SOURCE_DIR)
-    find_package(wangle CONFIG REQUIRED)
-  endif()
+  fb_find_or_fetch(fizz)
+  fb_find_or_fetch(wangle)
   include_directories(${WANGLE_INCLUDE_DIR})
-
-  if (NOT DEFINED fbthrift_SOURCE_DIR)
-    find_package(FBThrift CONFIG REQUIRED COMPONENTS cpp2 py)
-  endif()
+  fb_find_or_fetch(FBThrift)
   include_directories(${FBTHRIFT_INCLUDE_DIR})
+  fb_find_or_fetch(fb303)
+  include_directories(${FB303_INCLUDE_DIR})
+  list(APPEND edencommon_deps FBThrift::thriftcpp2 fb303::fb303)
 endif()
+
+# Fetched targets have no install export. A parent still includes our
+# cmake_install.cmake, so leave that script in place even with nothing to install.
+set(edencommon_skip_install "${CMAKE_SKIP_INSTALL_RULES}")
+foreach(dep IN LISTS edencommon_deps)
+  get_target_property(imported ${dep} IMPORTED)
+  if (NOT imported AND NOT edencommon_skip_install)
+    message(STATUS "Skipping edencommon install because ${dep} is built from source")
+    set(edencommon_skip_install ON)
+    break()
+  endif()
+endforeach()
 
 # A parent project's BUILD_TESTS is for its own tests.
 if (NOT CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
@@ -111,6 +113,10 @@ configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/CMake/eden-config.h.in
   ${CMAKE_CURRENT_SOURCE_DIR}/eden/common/eden-config.h
 )
+
+if (edencommon_skip_install)
+  return()
+endif()
 
 # Install our own CMake package files for dependent projects.
 include(CMakePackageConfigHelpers)

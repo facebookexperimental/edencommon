@@ -59,6 +59,14 @@ target_include_directories(
     $<INSTALL_INTERFACE:${INCLUDE_INSTALL_DIR}>
 )
 
+if (BUILD_TESTS)
+  add_subdirectory(test)
+endif()
+
+if (edencommon_skip_install)
+  return()
+endif()
+
 install(
   TARGETS edencommon_utils
   EXPORT edencommon-exports
@@ -74,7 +82,3 @@ install(
   FILES ${windows_headers}
   DESTINATION ${INCLUDE_INSTALL_DIR}/eden/common/utils/windows
 )
-
-if (BUILD_TESTS)
-  add_subdirectory(test)
-endif()

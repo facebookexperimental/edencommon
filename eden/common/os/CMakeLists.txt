@@ -26,6 +26,14 @@ target_include_directories(edencommon_os PUBLIC
   $<INSTALL_INTERFACE:${INCLUDE_INSTALL_DIR}>
 )
 
+if (BUILD_TESTS)
+  add_subdirectory(test)
+endif()
+
+if (edencommon_skip_install)
+  return()
+endif()
+
 install(
   TARGETS edencommon_os
   EXPORT edencommon-exports
@@ -37,7 +45,3 @@ install(
   FILES ${os_headers}
   DESTINATION ${INCLUDE_INSTALL_DIR}/eden/common/os
 )
-
-if (BUILD_TESTS)
-  add_subdirectory(test)
-endif()

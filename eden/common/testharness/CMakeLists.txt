@@ -31,6 +31,10 @@ target_include_directories(
     $<INSTALL_INTERFACE:${INCLUDE_INSTALL_DIR}>
 )
 
+if (edencommon_skip_install)
+  return()
+endif()
+
 install(
   TARGETS edencommon_testharness
   EXPORT edencommon-exports
