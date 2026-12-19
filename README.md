@@ -19,6 +19,10 @@ copies of fbthrift and fb303 unless you pass `-DEDENCOMMON_BUILD_TELEMETRY=OFF`.
 When CMake builds any of these dependencies from source, their targets are
 local to the build tree and edencommon skips its install rules.
 
+Link `edencommon::edencommon_logging` for structured events and
+`NullStructuredLogger` even with telemetry disabled. The full
+`edencommon::edencommon_telemetry` target includes this library.
+
 ## Contributing
 
 See the [CONTRIBUTING](CONTRIBUTING.md) file for how to help out.
