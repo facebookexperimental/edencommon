@@ -515,7 +515,7 @@ bool FaultInjector::waitUntilBlocked(
   return getBlockedFaults(keyClass).size() != 0;
 }
 
-folly::coro::Task<folly::Unit> FaultInjector::pollCancellationToken(
+folly::coro::movable_task<folly::Unit> FaultInjector::pollCancellationToken(
     std::string keyClass,
     std::string keyValue,
     folly::CancellationToken cancellationToken,

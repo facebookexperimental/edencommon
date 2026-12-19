@@ -448,7 +448,7 @@ class FaultInjector {
    * The keys are owned copies because the task is lazy: checkAsyncImpl()
    * returns it unstarted, after the caller's key strings may be gone.
    */
-  [[nodiscard]] folly::coro::Task<folly::Unit> pollCancellationToken(
+  [[nodiscard]] folly::coro::movable_task<folly::Unit> pollCancellationToken(
       std::string keyClass,
       std::string keyValue,
       folly::CancellationToken cancellationToken,
