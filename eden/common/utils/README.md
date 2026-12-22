@@ -119,13 +119,13 @@ CO_TEST_F(MyTestFixture, coFaultInjection) {
   // Task 1: call the coroutine under test.
   // co_invoke wraps now_task -> Task so collectAll can schedule it.
   auto workTask = folly::coro::co_invoke(
-      [&]() -> folly::coro::Task<Result> {
+      [&]() -> folly::coro::movable_task<Result> {
         co_return co_await sharedObject->co_doWork(args...);
       });
 
   // Task 2: runs after task 1 suspends at the fault injection point.
   auto verifyTask =
-      folly::coro::co_invoke([&]() -> folly::coro::Task<void> {
+      folly::coro::co_invoke([&]() -> folly::coro::movable_task<void> {
         // Yield to let task 1 start and suspend.
         co_await folly::coro::co_reschedule_on_current_executor;
 
@@ -151,7 +151,7 @@ CO_TEST_F(MyTestFixture, coFaultInjection) {
 - `CO_TEST_F` provides the executor — no need to create a `CPUThreadPoolExecutor`
 - `co_reschedule_on_current_executor` yields so task 1 can run first and hit the fault
 - `waitUntilBlocked` with `0ms` timeout confirms task 1 is suspended (it should be by the time task 2 runs after the yield)
-- `co_invoke` is needed because `collectAll` requires `Task<T>`, not `now_task`
+- `co_invoke` is needed because `collectAll` requires `movable_task<T>`, not `now_task`
 - See D98081895 for a real example in `SaplingBackingStoreTest.cpp`
 
 For Python integration tests, see `run_with_blocking_fault()` and
