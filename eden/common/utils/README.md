@@ -104,7 +104,7 @@ EXPECT_ANY_THROW(std::move(checkoutFuture).get());
 
 Fault injection with coroutines requires a different pattern than futures. You can't `co_await` a faulted coroutine and interact with it while suspended from the same context. Instead, use `collectAll` to run two tasks concurrently:
 
-1. **Task 1**: Wraps the coroutine under test (converts `now_task` to `Task` via `co_invoke`)
+1. **Task 1**: Wraps the coroutine under test (converts `now_task` to `movable_task` via `co_invoke`)
 2. **Task 2**: Yields, verifies state while task 1 is suspended, then unblocks
 
 ```cpp
@@ -117,7 +117,7 @@ CO_TEST_F(MyTestFixture, coFaultInjection) {
   faultInjector.injectBlock("MyObject::doWork", ".*");
 
   // Task 1: call the coroutine under test.
-  // co_invoke wraps now_task -> Task so collectAll can schedule it.
+  // co_invoke wraps now_task -> movable_task so collectAll can schedule it.
   auto workTask = folly::coro::co_invoke(
       [&]() -> folly::coro::movable_task<Result> {
         co_return co_await sharedObject->co_doWork(args...);
