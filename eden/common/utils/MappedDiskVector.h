@@ -273,6 +273,9 @@ class MappedDiskVector {
   }
 
   MappedDiskVector& operator=(MappedDiskVector&& other) noexcept {
+    if (this == &other) {
+      return *this;
+    }
     if (map_) {
       munmap(map_, mapSizeInBytes_);
     }

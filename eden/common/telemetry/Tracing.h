@@ -233,6 +233,9 @@ class TraceBlock {
     other.blockId_ = 0;
   }
   TraceBlock& operator=(TraceBlock&& other) {
+    if (this == &other) {
+      return *this;
+    }
     close();
     blockId_ = other.blockId_;
     parentBlockId_ = other.parentBlockId_;

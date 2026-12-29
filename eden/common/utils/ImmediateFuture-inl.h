@@ -97,6 +97,9 @@ ImmediateFuture<T>::ImmediateFuture(ImmediateFuture&& other) noexcept {
 template <typename T>
 ImmediateFuture<T>& ImmediateFuture<T>::operator=(
     ImmediateFuture&& other) noexcept {
+  if (this == &other) {
+    return *this;
+  }
   destroy();
   // The unfortunate duplication between the following and destroy() is to avoid
   // a redundant load and branch on other.kind_ when the compiler cannot see

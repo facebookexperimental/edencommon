@@ -813,4 +813,11 @@ TEST(ImmediateFuture, QueuedImmediateExecutor_is_unsafe) {
   EXPECT_EQ(1, sideEffects.size());
 }
 
+TEST(ImmediateFuture, selfMoveAssign) {
+  ImmediateFuture<int> fut{42};
+  auto& alias = fut;
+  fut = std::move(alias);
+  EXPECT_EQ(std::move(fut).get(), 42);
+}
+
 } // namespace

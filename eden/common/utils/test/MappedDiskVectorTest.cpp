@@ -130,6 +130,17 @@ TEST_F(MappedDiskVectorTest, move_assignment_transfers_contents) {
   EXPECT_EQ(7, other.get(0));
 }
 
+TEST_F(MappedDiskVectorTest, self_move_assignment_keeps_contents) {
+  auto mdv = MappedDiskVector<U64>::open(mdvPath);
+  mdv.emplace_back(7ull);
+
+  auto& alias = mdv;
+  mdv = std::move(alias);
+
+  ASSERT_EQ(1, mdv.size());
+  EXPECT_EQ(7, mdv.get(0));
+}
+
 TEST_F(MappedDiskVectorTest, pop_back) {
   auto mdv = MappedDiskVector<U64>::open(mdvPath);
   mdv.emplace_back(1ull);

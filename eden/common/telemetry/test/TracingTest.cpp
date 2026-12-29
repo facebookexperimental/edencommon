@@ -97,6 +97,24 @@ TEST(Tracing, records_block_explicit_close_and_destroy) {
   ensureValidBlock();
 }
 
+TEST(Tracing, self_move_assign_keeps_block_open) {
+  (void)getAllTracepoints();
+
+  enableTracing();
+  TraceBlock block{"my_block"};
+  auto& alias = block;
+  block = std::move(alias);
+
+  auto points = getAllTracepoints();
+  ASSERT_NO_FATAL_FAILURE(ensureValidTracePoints(points, 1));
+  EXPECT_TRUE(points[0].start);
+
+  block.close();
+  points = getAllTracepoints();
+  ASSERT_NO_FATAL_FAILURE(ensureValidTracePoints(points, 1));
+  EXPECT_TRUE(points[0].stop);
+}
+
 TEST(Tracing, records_nested_block) {
   enableTracing();
   {

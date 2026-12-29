@@ -158,3 +158,10 @@ TEST(FileDescriptor, readFullPipe) {
 
   writer.join();
 }
+
+TEST(FileDescriptor, selfMoveAssign) {
+  Pipe p;
+  auto& alias = p.write;
+  p.write = std::move(alias);
+  testReadWrite(p.read, p.write);
+}
