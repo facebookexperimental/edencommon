@@ -7,6 +7,10 @@
 
 include(CMakeFindDependencyMacro)
 find_dependency(Boost 1.69.0 COMPONENTS filesystem)
+# A parent project that builds folly itself already has the target.
+if (NOT TARGET Folly::folly)
+  find_dependency(folly CONFIG)
+endif()
 
 # We will generate this one cmake file that has all our targets in it. This is
 # how dependent projects find our targets.
