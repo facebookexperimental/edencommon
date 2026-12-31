@@ -5,17 +5,25 @@
 
 @PACKAGE_INIT@
 
+# Set this before any find_dependency(): with CMake 3.29 and older, loading a
+# dependency's package config can change PACKAGE_PREFIX_DIR, so the rest of
+# this file uses EDENCOMMON_CMAKE_DIR instead.
+set_and_check(EDENCOMMON_CMAKE_DIR "@PACKAGE_CMAKE_INSTALL_DIR@")
+
 include(CMakeFindDependencyMacro)
 find_dependency(Boost 1.69.0 COMPONENTS filesystem)
+# A parent project that builds folly itself already has the target.
+if (NOT TARGET Folly::folly)
+  find_dependency(folly CONFIG)
+endif()
 
 # We will generate this one cmake file that has all our targets in it. This is
 # how dependent projects find our targets.
-set_and_check(EDENCOMMON_CMAKE_DIR "@PACKAGE_CMAKE_INSTALL_DIR@")
 include("${EDENCOMMON_CMAKE_DIR}/edencommon-targets.cmake")
 
 
 # Here we are just printing that edencommon was found to make debugging issues
 # for dependent projects easier.
 if (NOT edencommon_FIND_QUIETLY)
-    message(STATUS "Found edencommon: ${PACKAGE_PREFIX_DIR}")
+    message(STATUS "Found edencommon: ${EDENCOMMON_CMAKE_DIR}")
 endif()
